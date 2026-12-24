@@ -81,7 +81,8 @@ $TaskDefs = @(
     @{ Name = "NasBackupDaily";             File = "backup_daily.bat";     Kind = "daily"; At = "01:30"; Only = @("notebook");        Desc = "KB／finance.db／shared → NAS backup" }
     # 2026-12-24：手動備份（PC1 H:\XQ＋notebook 台指期訊號分析 → NAS backup\manual）自動補跑。
     # 每 30 分＋登入時各跑一次；無差額幾秒結束；斷線/關機中斷後下一輪或下次登入自動補齊。
-    @{ Name = "ManualBackupAuto";           Script = "manual_backup_auto.py"; Args = @(); Kind = "interval"; Minutes = 30; AtLogon = $true; Only = @("notebook"); Desc = "手動備份自動補跑（PC1 H:\XQ、notebook 台指期訊號分析 → NAS；每 30 分＋登入時；無差額即結束）" }
+    # Windowless=$true → 用 pythonw 且子行程 CREATE_NO_WINDOW（不閃黑視窗，不會干擾螢幕側錄）。
+    @{ Name = "ManualBackupAuto";           Script = "manual_backup_auto.py"; Args = @(); Kind = "interval"; Minutes = 30; AtLogon = $true; Windowless = $true; Only = @("notebook"); Desc = "手動備份自動補跑（PC1 H:\XQ、notebook 台指期訊號分析 → NAS；每 30 分＋登入時；無差額即結束；無視窗）" }
 )
 
 function Write-Section($Title) {
@@ -476,7 +477,13 @@ function Register-DeployTasks {
                 -Argument ("/c `"$(Join-Path $Root $d.File)`"") `
                 -WorkingDirectory $Root
         } else {
-            $action = New-ScheduledTaskAction -Execute $Python `
+            # Windowless=$true：用 pythonw.exe（無 console 視窗，螢幕側錄不受干擾）
+            $exe = $Python
+            if ($d.ContainsKey("Windowless") -and $d.Windowless) {
+                $pw = Join-Path (Split-Path $Python) "pythonw.exe"
+                if (Test-Path $pw) { $exe = $pw }
+            }
+            $action = New-ScheduledTaskAction -Execute $exe `
                 -Argument (('"{0}" {1}' -f (Join-Path $Root $d.Script), ($d.Args -join ' ')).Trim()) `
                 -WorkingDirectory $Root
         }

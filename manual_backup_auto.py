@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent
 LOG_FILE = ROOT / "logs" / "manual_backup_auto.log"
 ROBO_LOG_DIR = ROOT / "logs"
 LOCK_FILE = ROOT / "working" / "_manual_backup_auto.lock"
+CREATE_NO_WINDOW = 0x08000000  # Windows: 子行程不開黑視窗（pythonw／排程跑時不干擾側錄）
 
 NAS_CANDIDATES = [
     Path(r"\\192.168.1.121\backup\manual"),
@@ -55,11 +56,13 @@ SOURCES = [
 
 
 def log(msg):
+    """寫 log 檔＋（有 console 才）印出。pythonw 下 sys.stdout 是 None，不能讓它炸。"""
     ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{ts}] {msg}"
     try:
-        print(line, flush=True)
-    except UnicodeEncodeError:
+        if sys.stdout is not None:
+            print(line, flush=True)
+    except Exception:
         pass
     try:
         LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -203,7 +206,10 @@ def backup_one(s, nas_base, dry_run=False, full_hash=False):
         ]
         t0 = datetime.datetime.now()
         try:
-            r = subprocess.run(cmd, capture_output=True, timeout=6 * 3600)
+            # 無 console 視窗（pythonw／排程執行時，robocopy 是 console 程式，
+            # 不給 CREATE_NO_WINDOW 會閃一個黑視窗，螢幕側錄會被干擾）
+            r = subprocess.run(cmd, capture_output=True, timeout=6 * 3600,
+                               creationflags=CREATE_NO_WINDOW)
             rc = r.returncode
         except Exception as e:
             log(f"  robocopy 異常：{e}")

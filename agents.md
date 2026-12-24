@@ -963,6 +963,9 @@ PC 永不寫 notebook 的 KB；notebook 只讀 PC。設計稿：`workspace-bundl
 - 有差額 → `robocopy /E /J /COPY:DAT /DCOPY:T`（**不加 `/MIR`**，不刪 NAS）→ 驗證清單／大小／mtime → 這次新增檔算 SHA256
 - 來源離線（PC1 關機）或 NAS 不通 → 只寫 log（`logs\manual_backup_auto.log`）、結束碼 0，**下一輪自動重試**
 - 沒差額 → 幾秒結束；同時間只允許一個 instance（`working\_manual_backup_auto.lock`）
+- **無視窗（2026-12-24 使用者要求，勿改回 python.exe）**：排程用 `pythonw.exe`
+  （`deploy.ps1` `Windowless=$true`）＋ robocopy 子行程 `CREATE_NO_WINDOW`；
+  每 30 分觸發也不會有黑視窗干擾螢幕側錄。`log()` 要容忍 `sys.stdout is None`（pythonw／pythonw 下 print 不能炸）
 - 排程定義在 `deploy.ps1`（`Only=@("notebook")`、`Kind="interval"` 30 分、`AtLogon=$true`），
   `deploy.ps1 -Machine notebook -SkipSetup -RegisterTasks -Tasks ManualBackupAuto` 可重建
 - 手動跑：`python -X utf8 manual_backup_auto.py`（`--dry-run`、`--only pc1_xq|nbtf`、`--full-hash`）
