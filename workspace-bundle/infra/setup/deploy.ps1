@@ -79,6 +79,9 @@ $TaskDefs = @(
     # 不必空等到隔晚 23:10；仍與 01:30 的 NasBackupDaily 錯開（備份先跑完）。
     @{ Name = "HarvestPCDaily";             File = "harvest_daily.bat";    Kind = "daily"; At = "23:10"; Ats = @("23:10","23:40","00:10","00:40","01:10","05:00"); Only = @("notebook"); Desc = "收割 NAS／各機 outbox → knowledge-base（23:10~01:10 每 30 分一次＋05:00 補收；冪等）" }
     @{ Name = "NasBackupDaily";             File = "backup_daily.bat";     Kind = "daily"; At = "01:30"; Only = @("notebook");        Desc = "KB／finance.db／shared → NAS backup" }
+    # 2026-12-24：手動備份（PC1 H:\XQ＋notebook 台指期訊號分析 → NAS backup\manual）自動補跑。
+    # 每 30 分＋登入時各跑一次；無差額幾秒結束；斷線/關機中斷後下一輪或下次登入自動補齊。
+    @{ Name = "ManualBackupAuto";           Script = "manual_backup_auto.py"; Args = @(); Kind = "interval"; Minutes = 30; AtLogon = $true; Only = @("notebook"); Desc = "手動備份自動補跑（PC1 H:\XQ、notebook 台指期訊號分析 → NAS；每 30 分＋登入時；無差額即結束）" }
 )
 
 function Write-Section($Title) {
@@ -487,6 +490,11 @@ function Register-DeployTasks {
             $trigger = @($d.Ats | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ })
         } else {
             $trigger = New-ScheduledTaskTrigger -Daily -At $d.At
+        }
+
+        # 可選：再加一個「登入時」觸發（例：ManualBackupAuto 重開機登入就補跑，不等 30 分）
+        if ($d.ContainsKey("AtLogon") -and $d.AtLogon) {
+            $trigger = @($trigger) + @(New-ScheduledTaskTrigger -AtLogOn)
         }
 
         $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable `

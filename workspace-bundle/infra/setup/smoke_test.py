@@ -222,7 +222,7 @@ def main():
 
     # ── 6.6 這台該有的排程與腳本 ──
     if machine == "notebook":
-        expect_tasks = ["HarvestPCDaily", "NasBackupDaily"]
+        expect_tasks = ["HarvestPCDaily", "NasBackupDaily", "ManualBackupAuto"]
         expect_files = ["harvest_daily.bat", "backup_daily.bat"]
         for f in expect_files:
             check(f"腳本 {f}", (project / f).exists(), project / f)

@@ -953,6 +953,21 @@ PC 永不寫 notebook 的 KB；notebook 只讀 PC。設計稿：`workspace-bundl
   沒有 worker 就立刻打包。原本一律等 120 秒，導致「掃描剛寫完的那一支」當晚一定被跳過、
   要隔天才進 notebook。
 
+### 手動備份自動補跑（2026-12-24）
+
+使用者兩份側錄資料的備份：`N:\manual\台指期訊號分析\`（來源 notebook `D:\!!AI agent 工作指南\...\台指期訊號分析`，N-13）與
+`N:\manual\XQ_PC1\`（來源 PC1 `H:\XQ`，N-14）。以前是「叫一聲才跑 robocopy」；斷線／重開後就得再叫一次。
+現在由 **`ManualBackupAuto`** 排程（notebook；**每 30 分鐘＋登入時**）跑 `manual_backup_auto.py`：
+
+- 自動偵測來源與 `backup\manual\` 差額（不依賴 `N:` 磁碟：腳本直接試 `\\192.168.1.121\backup\manual` → 不通改 `\\100.65.113.20\backup\manual`）
+- 有差額 → `robocopy /E /J /COPY:DAT /DCOPY:T`（**不加 `/MIR`**，不刪 NAS）→ 驗證清單／大小／mtime → 這次新增檔算 SHA256
+- 來源離線（PC1 關機）或 NAS 不通 → 只寫 log（`logs\manual_backup_auto.log`）、結束碼 0，**下一輪自動重試**
+- 沒差額 → 幾秒結束；同時間只允許一個 instance（`working\_manual_backup_auto.lock`）
+- 排程定義在 `deploy.ps1`（`Only=@("notebook")`、`Kind="interval"` 30 分、`AtLogon=$true`），
+  `deploy.ps1 -Machine notebook -SkipSetup -RegisterTasks -Tasks ManualBackupAuto` 可重建
+- 手動跑：`python -X utf8 manual_backup_auto.py`（`--dry-run`、`--only pc1_xq|nbtf`、`--full-hash`）
+- ⚠️ 前提：notebook 要**開機且已登入**、Tailscale 起來；PC1 分享 `XQ` 唯讀給 `harvest`（見 N-14）
+
 ### SMB：`Everyone` 不等於「匿名可讀」（最容易誤判）
 - 症狀：`net view \\<ip>` → **系統發生 5 錯誤（存取被拒）**、`Test-Path` 一律 False，但 ping／445 都正常。
 - 原因：`Everyone` 只涵蓋「已在該機通過驗證」的帳號；notebook 帶自己的帳號過去，PC1 不認識 → 拒絕。
